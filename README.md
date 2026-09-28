@@ -1,66 +1,40 @@
-# 🌋 Vulkan Starter App
+# Компьютерная графика: лабораторные работы (Vulkan)
 
-## Getting started
+## Лабораторная работа №1: Основы 3D-графики
 
-You need C++ compiler, Vulkan SDK and CMake installed before you can build this project.
+**Вариант 5: сфера (~100 вершин).**
 
-This project uses C++20 standard and thus requires either of those compilers:
-- GCC 10.X
-- Clang 10
-- Microsoft Visual Studio 2019
+Сфера строится как UV-сфера: 9 поясов по широте и 12 долек по долготе,
+итого 98 вершин и 192 треугольника. Цвет каждой вершины вычисляется
+из её позиции в локальной системе координат (X → красный, Y → зелёный, Z → синий).
 
-This is officially tested on *Windows* and *GNU/Linux platforms*, no *macOS* support yet.
-If you have a working macOS solution of this code, consider submitting a PR so others
-can build this example code without a hassle!
+Выполнены все дополнительные задания:
 
-<ins>**1. Downloading the repository**</ins>
+1. Переключение перспективной и ортографической проекции.
+2. Изменение позиции, поворота и масштаба фигуры.
+3. Движение по траектории (окружность + волна по высоте) с вращением,
+   пауза/воспроизведение, скорость, радиус, высота волны, число волн, скорость вращения.
+4. Выбор цвета фигуры (`ColorEdit3`).
+5. Процедурные цвета вершин, умножаемые на выбранный цвет.
+6. Несколько объектов на сцене: у каждого свой uniform-буфер и свой `VkDescriptorSet`.
 
-Start by cloning the repository with `git clone --depth 1 https://github.com/vladeemerr/vulkan-starter-app`
+## Сборка
 
-This repository does not contain any submodules, it utilizes CMake's `FetchContent` feature instead.
-
-<ins>**2. Configuring the project**</ins>
-
-Run either one of the CMake lines to download dependencies and configure the project:
-
-```bash
-cmake --preset debug       # for GNU/Linux (GCC/Clang)
-cmake --preset msvc-debug  # for Windows (Visual Studio 2019)
-cmake --preset mingw-debug # for Windows (MinGW)
-```
-
-If you wish to build in `release` mode, change `debug` to `release`.
-
-If changes are made (added/removed files), or if you want to regenerate project files, rerun the command above.
-
-<ins>**3. Building**</ins>
-
-To build the project, use the line below. You are most likely using `debug` preset, so
-the directory that will eventually contain your build files is named `build-debug`.
-
-Likewise for `release` that directory will be named `build-release`
-
-Run one those commands, depending on which preset you chose:
+Нужны: компилятор C++20, CMake ≥ 3.20, Vulkan SDK (в `PATH` должен быть `glslc`).
+Остальные библиотеки (GLFW, vk-bootstrap, VMA, GLM, ImGui) скачиваются CMake автоматически.
 
 ```bash
-cmake --build build-debug --parallel # for debug
-cmake --build build-release --parallel # for release
+cmake --preset msvc-debug     # Windows, Visual Studio
+cmake --preset debug          # Linux (GCC/Clang)
+
+cmake --build build-debug --parallel
 ```
 
-### Running
+## Запуск
 
-`build-*` directory will contain the executable in one of the subdirectories after successful build.
+Запускать нужно **из корня репозитория**, иначе не найдутся шейдеры (`shaders/*.spv`):
 
-For `msvc-{debug|release}` builds output subdirectory is set to `Debug` or `Release` respectively.
-For other configurations output subdirectory is set to `vulkan-starter-app`.
-
-**Make sure your working directory is set to the project root!**
-Project root is where this README file resides. Otherwise, the
-code responsible for loading shaders or other resources from files will fail,
-because relative paths are used.
-
-### Compiling shaders
-
-`CMakeLists.txt` has a build recipe for compiling shader files
-along with an application. Look for a comment in this file to see
-how to compile your shaders.
+```bash
+./build-debug/vulkan-starter-app               # Linux
+.\build-debug\Debug\vulkan-starter-app.exe   # Windows (Visual Studio)
+```
