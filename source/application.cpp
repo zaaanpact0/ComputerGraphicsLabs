@@ -21,7 +21,6 @@ namespace {
 
 constexpr uint32_t max_objects = 8;
 
-// как UniformData в sphere.vert
 struct UniformData {
 	glm::mat4 model;
 	glm::mat4 view;
@@ -145,7 +144,6 @@ bool createPipeline() {
 		.scissorCount = 1,
 	};
 
-	// задние грани не рисуем
 	const VkPipelineRasterizationStateCreateInfo rasterization = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
 		.polygonMode = VK_POLYGON_MODE_FILL,
@@ -225,14 +223,12 @@ glm::mat4 computeModelMatrix(const SceneObject& object) {
 
 	if (object.trajectory) {
 		const float t = object.anim_time;
-		// круг в XZ + волна по Y
 		position += glm::vec3(object.radius * std::cos(t),
 		                      object.height * std::sin(object.waves * t),
 		                      object.radius * std::sin(t));
 		spin_angle = object.spin * t;
 	}
 
-	// T * R * S: масштаб, поворот, потом сдвиг
 	glm::mat4 m(1.0f);
 	m = glm::translate(m, position);
 	m = glm::rotate(m, spin_angle, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -268,7 +264,6 @@ glm::mat4 computeProjectionMatrix() {
 		                        camera.near_plane, camera.far_plane);
 	}
 
-	// в vulkan ось Y вниз
 	projection[1][1] *= -1.0f;
 	return projection;
 }
@@ -284,7 +279,7 @@ void resetObject(SceneObject& object, uint32_t index) {
 	object.position.x = 2.5f * float(index);
 }
 
-} // namespace
+}
 
 bool initialize() {
 	auto& context = graphics::internal::context;
@@ -340,7 +335,6 @@ bool initialize() {
 		return false;
 	}
 
-	// каждой сфере свой uniform-буфер и descriptor set
 	std::array<VkDescriptorSetLayout, max_objects> layouts;
 	layouts.fill(descriptor_set_layout);
 
@@ -406,7 +400,6 @@ bool initialize() {
 void shutdown() {
 	auto& context = graphics::internal::context;
 
-	// ждём, пока GPU закончит
 	vkQueueWaitIdle(context.graphics_queue);
 
 	vkDestroyPipeline(context.device, pipeline, nullptr);
@@ -524,7 +517,6 @@ void render(const graphics::internal::FrameData& fd) {
 		return;
 	}
 
-	// буферы пишу тут, а не в update: GPU уже закончил прошлый кадр
 	const glm::mat4 view = computeViewMatrix();
 	const glm::mat4 projection = computeProjectionMatrix();
 
@@ -592,4 +584,4 @@ void render(const graphics::internal::FrameData& fd) {
 	vkEndCommandBuffer(cmd);
 }
 
-} // namespace application
+}

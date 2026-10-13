@@ -20,4 +20,4 @@ bool writeBuffer(const Buffer& buffer, const void* data, size_t size);
 
 VkShaderModule loadShaderModule(const char* path);
 
-} // namespace graphics
+}
