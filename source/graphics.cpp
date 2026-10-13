@@ -15,11 +15,10 @@ bool createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer& out) {
 		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
 		.size = size,
 		.usage = usage,
-		.sharingMode = VK_SHARING_MODE_EXCLUSIVE, // буфер использует только одна очередь
+		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,
 	};
 
-	// VMA сам выбирает тип памяти. Флаг говорит: CPU будет последовательно писать в эту память
-	// (memcpy), поэтому она должна быть видна с CPU (host-visible).
+	// без staging-буфера, так проще
 	const VmaAllocationCreateInfo allocation_info = {
 		.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
 		.usage = VMA_MEMORY_USAGE_AUTO,
@@ -43,14 +42,11 @@ void destroyBuffer(Buffer& buffer) {
 }
 
 bool writeBuffer(const Buffer& buffer, const void* data, size_t size) {
-	// vmaCopyMemoryToAllocation делает map -> memcpy -> flush -> unmap.
-	// flush нужен, если память не HOST_COHERENT: иначе GPU может не увидеть записанное.
 	return vmaCopyMemoryToAllocation(internal::context.allocator, data,
 	                                 buffer.allocation, 0, size) == VK_SUCCESS;
 }
 
 VkShaderModule loadShaderModule(const char* path) {
-	// ate = открыть и сразу встать в конец файла, чтобы узнать его размер.
 	std::ifstream file(path, std::ios::binary | std::ios::ate);
 	if (!file) {
 		std::cerr << "Failed to open shader file " << path
@@ -59,7 +55,6 @@ VkShaderModule loadShaderModule(const char* path) {
 	}
 
 	const size_t size = size_t(file.tellg());
-	// SPIR-V состоит из 32-битных слов, поэтому читаем в массив uint32_t.
 	std::vector<uint32_t> code(size / sizeof(uint32_t));
 	file.seekg(0);
 	file.read(reinterpret_cast<char*>(code.data()), std::streamsize(size));

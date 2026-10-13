@@ -19,11 +19,9 @@ namespace application {
 
 namespace {
 
-// Сколько сфер максимум можно разместить на сцене (доп. задание 6).
 constexpr uint32_t max_objects = 8;
 
-// Данные, которые уходят в шейдер. Должны байт-в-байт совпадать с блоком
-// UniformData в shaders/sphere.vert (правила выравнивания std140).
+// как UniformData в sphere.vert
 struct UniformData {
 	glm::mat4 model;
 	glm::mat4 view;
@@ -33,36 +31,33 @@ struct UniformData {
 static_assert(sizeof(UniformData) == 3 * 64 + 16, "UniformData must match std140 layout");
 
 struct SceneObject {
-	// --- Параметры из интерфейса (доп. задания 2 и 4) ---
 	glm::vec3 position{0.0f};
-	glm::vec3 rotation{0.0f}; // углы Эйлера в градусах
+	glm::vec3 rotation{0.0f};
 	glm::vec3 scale{1.0f};
-	glm::vec3 color{1.0f};    // умножается на цвета вершин
+	glm::vec3 color{1.0f};
 
-	// --- Анимация по траектории (доп. задание 3) ---
-	bool trajectory = false; // включено ли движение по траектории
-	bool playing = true;     // пауза / воспроизведение
-	float speed = 1.0f;      // множитель скорости
-	float radius = 2.0f;     // радиус окружности в плоскости XZ
-	float height = 0.5f;     // амплитуда волны по Y
-	float waves = 3.0f;      // сколько волн вверх-вниз за один оборот
-	float spin = 2.0f;       // скорость вращения вокруг своей оси
-	float anim_time = 0.0f;  // "время анимации", растёт только когда playing
+	bool trajectory = false;
+	bool playing = true;
+	float speed = 1.0f;
+	float radius = 2.0f;
+	float height = 0.5f;
+	float waves = 3.0f;
+	float spin = 2.0f;
+	float anim_time = 0.0f;
 
-	// --- Vulkan: у каждого объекта свой uniform-буфер и свой набор дескрипторов (доп. задание 6) ---
+	// доп. 6: у каждой сферы свой буфер и descriptor set
 	graphics::Buffer uniform_buffer;
 	VkDescriptorSet descriptor_set = VK_NULL_HANDLE;
 };
 
-// Камера летает по сфере вокруг начала координат (орбитальная камера).
 struct Camera {
-	float yaw = 90.0f;      // поворот вокруг оси Y, градусы
-	float pitch = 20.0f;    // наклон вверх/вниз, градусы
-	float distance = 7.0f;  // расстояние до центра
+	float yaw = 90.0f;
+	float pitch = 20.0f;
+	float distance = 7.0f;
 
-	bool perspective = true; // доп. задание 1
-	float fov = 60.0f;       // вертикальный угол обзора для перспективы, градусы
-	float ortho_height = 3.0f; // половина высоты видимой области для ортографии
+	bool perspective = true;
+	float fov = 60.0f;
+	float ortho_height = 3.0f;
 	float near_plane = 0.1f;
 	float far_plane = 100.0f;
 };
@@ -84,10 +79,6 @@ Camera camera;
 double last_time = 0.0;
 bool first_frame = true;
 
-// ---------------------------------------------------------------------------
-// Графический конвейер: описывает, КАК рисовать (шейдеры, формат вершин,
-// растеризация, тест глубины и т.д.). В Vulkan он почти полностью неизменяемый.
-// ---------------------------------------------------------------------------
 bool createPipeline() {
 	auto& context = graphics::internal::context;
 
@@ -114,19 +105,17 @@ bool createPipeline() {
 		},
 	};
 
-	// Как читать вершинный буфер: одна вершина = sizeof(Vertex) байт.
 	const VkVertexInputBindingDescription vertex_binding = {
 		.binding = 0,
 		.stride = sizeof(Vertex),
 		.inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
 	};
 
-	// Где внутри вершины лежат атрибуты. location совпадает с layout(location = N) в шейдере.
 	const VkVertexInputAttributeDescription vertex_attributes[] = {
 		{
 			.location = 0,
 			.binding = 0,
-			.format = VK_FORMAT_R32G32B32_SFLOAT, // vec3 из float
+			.format = VK_FORMAT_R32G32B32_SFLOAT,
 			.offset = offsetof(Vertex, position),
 		},
 		{
@@ -145,20 +134,18 @@ bool createPipeline() {
 		.pVertexAttributeDescriptions = vertex_attributes,
 	};
 
-	// Каждые 3 индекса = отдельный треугольник.
 	const VkPipelineInputAssemblyStateCreateInfo input_assembly = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
 		.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
 	};
 
-	// Сами viewport и scissor задаются динамически в render(), потому что размер окна меняется.
 	const VkPipelineViewportStateCreateInfo viewport_state = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
 		.viewportCount = 1,
 		.scissorCount = 1,
 	};
 
-	// Отсекаем задние грани: треугольники, которые на экране идут по часовой стрелке.
+	// задние грани не рисуем
 	const VkPipelineRasterizationStateCreateInfo rasterization = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
 		.polygonMode = VK_POLYGON_MODE_FILL,
@@ -172,7 +159,6 @@ bool createPipeline() {
 		.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
 	};
 
-	// Тест глубины: пиксель рисуется, только если он ближе того, что уже нарисовано.
 	const VkPipelineDepthStencilStateCreateInfo depth_stencil = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
 		.depthTestEnable = VK_TRUE,
@@ -180,7 +166,6 @@ bool createPipeline() {
 		.depthCompareOp = VK_COMPARE_OP_LESS,
 	};
 
-	// Без смешивания цветов, просто записываем все 4 канала.
 	const VkPipelineColorBlendAttachmentState blend_attachment = {
 		.blendEnable = VK_FALSE,
 		.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
@@ -224,7 +209,6 @@ bool createPipeline() {
 	const VkResult result = vkCreateGraphicsPipelines(context.device, VK_NULL_HANDLE, 1,
 	                                                  &pipeline_info, nullptr, &pipeline);
 
-	// После создания конвейера шейдерные модули больше не нужны.
 	vkDestroyShaderModule(context.device, vertex_shader, nullptr);
 	vkDestroyShaderModule(context.device, fragment_shader, nullptr);
 
@@ -235,23 +219,20 @@ bool createPipeline() {
 	return true;
 }
 
-// Матрица модели: T * R * S. Вершина сначала масштабируется, потом поворачивается,
-// потом переносится (читаем справа налево).
 glm::mat4 computeModelMatrix(const SceneObject& object) {
 	glm::vec3 position = object.position;
 	float spin_angle = 0.0f;
 
 	if (object.trajectory) {
 		const float t = object.anim_time;
-		// Траектория: окружность в плоскости XZ + синусоида по Y ("волнистое кольцо").
+		// круг в XZ + волна по Y
 		position += glm::vec3(object.radius * std::cos(t),
 		                      object.height * std::sin(object.waves * t),
 		                      object.radius * std::sin(t));
 		spin_angle = object.spin * t;
 	}
 
-	// glm::translate/rotate/scale умножают СПРАВА: m = m * X.
-	// Поэтому итог: T * R_spin * R_z * R_y * R_x * S.
+	// T * R * S: масштаб, поворот, потом сдвиг
 	glm::mat4 m(1.0f);
 	m = glm::translate(m, position);
 	m = glm::rotate(m, spin_angle, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -266,7 +247,6 @@ glm::mat4 computeViewMatrix() {
 	const float yaw = glm::radians(camera.yaw);
 	const float pitch = glm::radians(camera.pitch);
 
-	// Позиция камеры в сферических координатах - та же формула, что и для вершин сферы.
 	const glm::vec3 eye = camera.distance * glm::vec3(std::cos(pitch) * std::cos(yaw),
 	                                                  std::sin(pitch),
 	                                                  std::cos(pitch) * std::sin(yaw));
@@ -288,14 +268,12 @@ glm::mat4 computeProjectionMatrix() {
 		                        camera.near_plane, camera.far_plane);
 	}
 
-	// В Vulkan ось Y в clip space направлена ВНИЗ (в OpenGL - вверх), а GLM
-	// изначально писался под OpenGL. Переворачиваем Y, иначе картинка будет вверх ногами.
+	// в vulkan ось Y вниз
 	projection[1][1] *= -1.0f;
 	return projection;
 }
 
 void resetObject(SceneObject& object, uint32_t index) {
-	// Сохраняем Vulkan-ресурсы, сбрасываем только параметры.
 	const graphics::Buffer buffer = object.uniform_buffer;
 	const VkDescriptorSet set = object.descriptor_set;
 
@@ -303,7 +281,6 @@ void resetObject(SceneObject& object, uint32_t index) {
 	object.uniform_buffer = buffer;
 	object.descriptor_set = set;
 
-	// Новые сферы ставим в ряд, чтобы они не рисовались друг в друге.
 	object.position.x = 2.5f * float(index);
 }
 
@@ -312,7 +289,6 @@ void resetObject(SceneObject& object, uint32_t index) {
 bool initialize() {
 	auto& context = graphics::internal::context;
 
-	// --- 1. Геометрия: генерируем сферу и загружаем её в буферы на GPU ---
 	sphere_mesh = generate_sphere(1.0f, 9, 12);
 
 	const VkDeviceSize vertices_size = sphere_mesh.vertices.size() * sizeof(Vertex);
@@ -328,8 +304,6 @@ bool initialize() {
 		return false;
 	}
 
-	// --- 2. Descriptor set layout: "схема" того, какие ресурсы видит шейдер ---
-	// У нас один ресурс: uniform-буфер в binding = 0, используется в вершинном шейдере.
 	const VkDescriptorSetLayoutBinding binding = {
 		.binding = 0,
 		.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
@@ -349,7 +323,6 @@ bool initialize() {
 		return false;
 	}
 
-	// --- 3. Descriptor pool: память, из которой выделяются наборы дескрипторов ---
 	const VkDescriptorPoolSize pool_size = {
 		.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
 		.descriptorCount = max_objects,
@@ -367,7 +340,7 @@ bool initialize() {
 		return false;
 	}
 
-	// --- 4. Для каждого объекта: свой uniform-буфер + свой набор дескрипторов, указывающий на него ---
+	// каждой сфере свой uniform-буфер и descriptor set
 	std::array<VkDescriptorSetLayout, max_objects> layouts;
 	layouts.fill(descriptor_set_layout);
 
@@ -394,7 +367,6 @@ bool initialize() {
 		}
 		object.descriptor_set = sets[i];
 
-		// Записываем в набор дескрипторов: "binding 0 = вот этот буфер".
 		const VkDescriptorBufferInfo buffer_info = {
 			.buffer = object.uniform_buffer.buffer,
 			.offset = 0,
@@ -416,7 +388,6 @@ bool initialize() {
 		resetObject(object, i);
 	}
 
-	// --- 5. Pipeline layout: какие наборы дескрипторов ожидает конвейер ---
 	const VkPipelineLayoutCreateInfo pipeline_layout_info = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
 		.setLayoutCount = 1,
@@ -429,20 +400,18 @@ bool initialize() {
 		return false;
 	}
 
-	// --- 6. Сам графический конвейер ---
 	return createPipeline();
 }
 
 void shutdown() {
 	auto& context = graphics::internal::context;
 
-	// Ждём, пока GPU закончит работу, иначе удалим то, что он ещё использует.
+	// ждём, пока GPU закончит
 	vkQueueWaitIdle(context.graphics_queue);
 
 	vkDestroyPipeline(context.device, pipeline, nullptr);
 	vkDestroyPipelineLayout(context.device, pipeline_layout, nullptr);
 
-	// Уничтожение пула освобождает и все выделенные из него наборы дескрипторов.
 	vkDestroyDescriptorPool(context.device, descriptor_pool, nullptr);
 	vkDestroyDescriptorSetLayout(context.device, descriptor_set_layout, nullptr);
 
@@ -455,7 +424,6 @@ void shutdown() {
 }
 
 void update(double time) {
-	// Время между кадрами, чтобы скорость анимации не зависела от FPS.
 	const float dt = first_frame ? 0.0f : float(time - last_time);
 	last_time = time;
 	first_frame = false;
@@ -467,8 +435,6 @@ void update(double time) {
 		}
 	}
 
-	// --- Интерфейс ---
-	// Стандартный шрифт ImGui не содержит кириллицу, поэтому надписи на английском.
 	ImGui::SetNextWindowSize(ImVec2(380, 600), ImGuiCond_FirstUseEver);
 	ImGui::Begin("Lab 1: Sphere");
 
@@ -477,7 +443,7 @@ void update(double time) {
 	ImGui::Text("%.1f FPS", double(ImGui::GetIO().Framerate));
 
 	if (ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen)) {
-		// Доп. задание 1: переключение проекции.
+		// доп. 1
 		int projection = camera.perspective ? 0 : 1;
 		ImGui::RadioButton("Perspective", &projection, 0);
 		ImGui::SameLine();
@@ -493,12 +459,11 @@ void update(double time) {
 		ImGui::SliderFloat("Far", &camera.far_plane, 10.0f, 200.0f);
 
 		ImGui::SliderFloat("Yaw", &camera.yaw, -180.0f, 180.0f, "%.0f deg");
-		// Не даём pitch дойти до 90: тогда направление взгляда совпадёт с up и lookAt сломается.
 		ImGui::SliderFloat("Pitch", &camera.pitch, -89.0f, 89.0f, "%.0f deg");
 		ImGui::SliderFloat("Distance", &camera.distance, 1.0f, 30.0f);
 	}
 
-	// Доп. задание 6: несколько объектов.
+	// доп. 6
 	ImGui::SeparatorText("Objects");
 	ImGui::Text("Count: %u / %u", object_count, max_objects);
 	ImGui::SameLine();
@@ -514,22 +479,21 @@ void update(double time) {
 	for (uint32_t i = 0; i < object_count; ++i) {
 		SceneObject& object = objects[i];
 
-		// PushID нужен, чтобы у одинаково названных элементов разных объектов были разные ID.
 		ImGui::PushID(int(i));
 
 		char header[32];
 		std::snprintf(header, sizeof(header), "Sphere %u", i + 1);
 
 		if (ImGui::CollapsingHeader(header, i == 0 ? ImGuiTreeNodeFlags_DefaultOpen : 0)) {
-			// Доп. задание 2: позиция, поворот, масштаб.
+			// доп. 2
 			ImGui::DragFloat3("Position", glm::value_ptr(object.position), 0.05f);
 			ImGui::DragFloat3("Rotation", glm::value_ptr(object.rotation), 1.0f, -360.0f, 360.0f, "%.0f");
 			ImGui::DragFloat3("Scale", glm::value_ptr(object.scale), 0.01f, 0.05f, 10.0f);
 
-			// Доп. задания 4 и 5: цвет умножается на процедурные цвета вершин.
+			// доп. 4
 			ImGui::ColorEdit3("Color", glm::value_ptr(object.color));
 
-			// Доп. задание 3: анимация.
+			// доп. 3
 			ImGui::Checkbox("Trajectory", &object.trajectory);
 			if (object.trajectory) {
 				if (ImGui::Button(object.playing ? "Pause" : "Play")) {
@@ -560,9 +524,7 @@ void render(const graphics::internal::FrameData& fd) {
 		return;
 	}
 
-	// --- 1. Обновляем uniform-буферы ---
-	// Это делается здесь, а не в update(): render() вызывается после prepare(),
-	// который дождался fence, т.е. GPU уже закончил прошлый кадр и не читает эти буферы.
+	// буферы пишу тут, а не в update: GPU уже закончил прошлый кадр
 	const glm::mat4 view = computeViewMatrix();
 	const glm::mat4 projection = computeProjectionMatrix();
 
@@ -579,20 +541,17 @@ void render(const graphics::internal::FrameData& fd) {
 		graphics::writeBuffer(object.uniform_buffer, &data, sizeof(data));
 	}
 
-	// --- 2. Записываем команды в командный буфер ---
 	const VkCommandBuffer cmd = fd.command_buffer;
 
-	// Пул создан с RESET_COMMAND_BUFFER_BIT, поэтому begin неявно сбрасывает старые команды.
 	const VkCommandBufferBeginInfo begin_info = {
 		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
 		.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
 	};
 	vkBeginCommandBuffer(cmd, &begin_info);
 
-	// В render pass два вложения: цвет (0) и глубина (1). Оба очищаются при начале.
 	VkClearValue clear_values[2] = {};
 	clear_values[0].color = {{0.08f, 0.08f, 0.10f, 1.0f}};
-	clear_values[1].depthStencil = {1.0f, 0}; // 1.0 = "бесконечно далеко"
+	clear_values[1].depthStencil = {1.0f, 0};
 
 	const VkRenderPassBeginInfo render_pass_info = {
 		.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
@@ -619,12 +578,10 @@ void render(const graphics::internal::FrameData& fd) {
 	const VkRect2D scissor = {.offset = {0, 0}, .extent = context.swapchain_extent};
 	vkCmdSetScissor(cmd, 0, 1, &scissor);
 
-	// Геометрия у всех сфер общая: один вершинный и один индексный буфер.
 	const VkDeviceSize offset = 0;
 	vkCmdBindVertexBuffers(cmd, 0, 1, &vertex_buffer.buffer, &offset);
 	vkCmdBindIndexBuffer(cmd, index_buffer.buffer, 0, VK_INDEX_TYPE_UINT32);
 
-	// Для каждого объекта подключаем ЕГО набор дескрипторов (его матрицы и цвет) и рисуем.
 	for (uint32_t i = 0; i < object_count; ++i) {
 		vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_layout,
 		                        0, 1, &objects[i].descriptor_set, 0, nullptr);
