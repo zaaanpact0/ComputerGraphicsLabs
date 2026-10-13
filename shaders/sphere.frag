@@ -1,6 +1,5 @@
 #version 450
 
-// Сюда приходит цвет, интерполированный между тремя вершинами треугольника.
 layout(location = 0) in vec3 frag_color;
 
 layout(location = 0) out vec4 out_color;
