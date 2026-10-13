@@ -44,7 +44,7 @@ struct SceneObject {
 	float spin = 2.0f;
 	float anim_time = 0.0f;
 
-	// доп. 6: у каждой сферы свой буфер и descriptor set
+	
 	graphics::Buffer uniform_buffer;
 	VkDescriptorSet descriptor_set = VK_NULL_HANDLE;
 };
