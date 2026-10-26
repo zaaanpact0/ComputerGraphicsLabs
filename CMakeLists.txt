@@ -77,7 +77,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	glm::glm
 )
 
-# Vulkan: глубина в clip space от 0 до 1 (в OpenGL от -1 до 1)
+# в vulkan глубина от 0 до 1
 target_compile_definitions(${PROJECT_NAME} PRIVATE GLM_FORCE_DEPTH_ZERO_TO_ONE)
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
@@ -117,8 +117,8 @@ if(GLSLC_FOUND)
 	# compile_shader(example.vert)
 	# compile_shader(example.frag)
 
-	compile_shader(sphere.vert)
-	compile_shader(sphere.frag)
+	compile_shader(lit.vert)
+	compile_shader(lit.frag)
 
 	add_custom_target(shaders DEPENDS ${_SHADER_BINARIES})
 	add_dependencies(${PROJECT_NAME} shaders)

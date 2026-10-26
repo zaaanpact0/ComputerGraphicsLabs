@@ -18,6 +18,7 @@ bool createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer& out) {
 		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,
 	};
 
+	// без staging-буфера, так проще
 	const VmaAllocationCreateInfo allocation_info = {
 		.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
 		.usage = VMA_MEMORY_USAGE_AUTO,
@@ -72,4 +73,4 @@ VkShaderModule loadShaderModule(const char* path) {
 	return module;
 }
 
-}
+} // namespace graphics
