@@ -23,9 +23,8 @@ namespace application {
 namespace {
 
 constexpr uint32_t max_spheres = 8;
-constexpr uint32_t model_set_count = max_spheres + 1; // + пол
+constexpr uint32_t model_set_count = max_spheres + 1;
 
-// как SceneData в шейдерах (std140)
 struct SceneData {
 	glm::mat4 view_projection;
 	glm::vec4 camera_position;
@@ -38,7 +37,6 @@ struct SceneData {
 };
 static_assert(sizeof(SceneData) == 64 + 4 * 16 + 16, "SceneData must match std140 layout");
 
-// как ModelData в шейдерах (std140)
 struct ModelData {
 	glm::mat4 model;
 	glm::mat4 normal_matrix;
@@ -47,7 +45,6 @@ struct ModelData {
 };
 static_assert(sizeof(ModelData) == 2 * 64 + 2 * 16, "ModelData must match std140 layout");
 
-// как PointLight и SpotLight в lit.frag (std430)
 struct PointLight {
 	glm::vec3 position{0.0f, 1.5f, 0.0f};
 	float intensity = 8.0f;
@@ -66,7 +63,6 @@ struct SpotLightGpu {
 };
 static_assert(sizeof(SpotLightGpu) == 48, "SpotLight must match std430 layout");
 
-// в интерфейсе углы в градусах, в шейдер уходят косинусы
 struct SpotLight {
 	glm::vec3 position{0.0f, 5.0f, 0.0f};
 	glm::vec3 direction{0.0f, -1.0f, 0.0f};
@@ -113,14 +109,12 @@ struct Camera {
 	float mouse_sensitivity = 0.15f;
 };
 
-// где лежит меш внутри общих буферов вершин и индексов
 struct MeshRange {
 	uint32_t first_index;
 	uint32_t index_count;
 	int32_t vertex_offset;
 };
 
-// storage-буфер, который растёт, когда источников становится больше
 struct LightBuffer {
 	graphics::Buffer buffer;
 	uint32_t capacity = 0;
@@ -232,7 +226,6 @@ bool createPipeline() {
 		.scissorCount = 1,
 	};
 
-	// задние грани не рисуем
 	const VkPipelineRasterizationStateCreateInfo rasterization = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
 		.polygonMode = VK_POLYGON_MODE_FILL,
@@ -327,7 +320,6 @@ void writeBufferDescriptor(VkDescriptorSet set, uint32_t binding, VkDescriptorTy
 	vkUpdateDescriptorSets(graphics::internal::context.device, 1, &write, 0, nullptr);
 }
 
-// если источников больше, чем влезает, пересоздаём буфер в 2 раза больше
 bool reserveLights(LightBuffer& lights, uint32_t count) {
 	if (count <= lights.capacity) {
 		return true;
@@ -338,7 +330,6 @@ bool reserveLights(LightBuffer& lights, uint32_t count) {
 		capacity *= 2;
 	}
 
-	// старый буфер уже не используется: prepare() дождался конца прошлого кадра
 	graphics::destroyBuffer(lights.buffer);
 	if (!graphics::createBuffer(capacity * lights.element_size, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
 	                            lights.buffer)) {
@@ -371,7 +362,6 @@ glm::mat4 computeViewProjection() {
 
 	glm::mat4 projection = glm::perspective(glm::radians(camera.fov), aspect,
 	                                        camera.near_plane, camera.far_plane);
-	// в vulkan ось Y вниз
 	projection[1][1] *= -1.0f;
 
 	return projection * view;
@@ -404,7 +394,6 @@ void writeModelData(const SceneObject& object) {
 
 	const ModelData data = {
 		.model = model,
-		// для нормалей: при неравномерном масштабе просто model их перекосит
 		.normal_matrix = glm::transpose(glm::inverse(model)),
 		.albedo = glm::vec4(object.material.albedo, 1.0f),
 		.specular = glm::vec4(object.material.specular_color, object.material.shininess),
@@ -435,7 +424,6 @@ void materialUi(Material& material) {
 void moveCamera(float dt) {
 	const ImGuiIO& io = ImGui::GetIO();
 
-	// ПКМ зажата - крутим камеру мышью
 	if (!io.WantCaptureMouse && ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
 		camera.yaw += io.MouseDelta.x * camera.mouse_sensitivity;
 		camera.pitch -= io.MouseDelta.y * camera.mouse_sensitivity;
@@ -463,12 +451,11 @@ void moveCamera(float dt) {
 	}
 }
 
-} // namespace
+}
 
 bool initialize() {
 	auto& context = graphics::internal::context;
 
-	// сфера и пол лежат в одних буферах, друг за другом
 	sphere_mesh = generate_sphere(1.0f, 9, 12);
 	const Mesh plane_mesh = generate_plane(10.0f);
 
@@ -495,7 +482,7 @@ bool initialize() {
 		return false;
 	}
 
-	// доп. 1: набор 0 - сцена (uniform + два storage), набор 1 - модель (uniform)
+	// доп. 1
 	const VkDescriptorSetLayoutBinding scene_bindings[] = {
 		{
 			.binding = 0,
@@ -561,7 +548,6 @@ bool initialize() {
 		return false;
 	}
 
-	// набор сцены: один на всех
 	const VkDescriptorSetAllocateInfo scene_alloc_info = {
 		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
 		.descriptorPool = descriptor_pool,
@@ -588,7 +574,6 @@ bool initialize() {
 		return false;
 	}
 
-	// наборы моделей: по одному на каждую сферу и на пол
 	std::array<VkDescriptorSetLayout, model_set_count> layouts;
 	layouts.fill(model_set_layout);
 
@@ -651,7 +636,6 @@ bool initialize() {
 void shutdown() {
 	auto& context = graphics::internal::context;
 
-	// ждём, пока GPU закончит
 	vkQueueWaitIdle(context.graphics_queue);
 
 	vkDestroyPipeline(context.device, pipeline, nullptr);
@@ -841,7 +825,6 @@ void render(const graphics::internal::FrameData& fd) {
 		return;
 	}
 
-	// буферы пишу тут, а не в update: GPU уже закончил прошлый кадр
 	if (!reserveLights(point_buffer, uint32_t(point_lights.size())) ||
 	    !reserveLights(spot_buffer, uint32_t(spot_lights.size()))) {
 		return;
@@ -925,11 +908,9 @@ void render(const graphics::internal::FrameData& fd) {
 	vkCmdBindVertexBuffers(cmd, 0, 1, &vertex_buffer.buffer, &offset);
 	vkCmdBindIndexBuffer(cmd, index_buffer.buffer, 0, VK_INDEX_TYPE_UINT32);
 
-	// набор сцены (set = 0) привязываем один раз
 	vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_layout,
 	                        0, 1, &scene_set, 0, nullptr);
 
-	// а набор модели (set = 1) - перед каждым объектом
 	if (show_floor) {
 		vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_layout,
 		                        1, 1, &floor_object.descriptor_set, 0, nullptr);
@@ -948,4 +929,4 @@ void render(const graphics::internal::FrameData& fd) {
 	vkEndCommandBuffer(cmd);
 }
 
-} // namespace application
+}

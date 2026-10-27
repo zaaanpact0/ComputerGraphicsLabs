@@ -1,6 +1,5 @@
 #version 450
 
-// набор 0 - сцена, общий для всех объектов
 layout(set = 0, binding = 0) uniform SceneData {
     mat4 view_projection;
     vec4 camera_position;
@@ -11,7 +10,6 @@ layout(set = 0, binding = 0) uniform SceneData {
     uint spot_count;
 } scene;
 
-// набор 1 - конкретный объект
 layout(set = 1, binding = 0) uniform ModelData {
     mat4 model;
     mat4 normal_matrix;

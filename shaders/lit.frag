@@ -26,7 +26,7 @@ struct SpotLight {
     float outer_cos;
 };
 
-// доп. 2, 3: массивы без размера, сколько источников - знает только CPU
+// доп. 2, 3
 layout(std430, set = 0, binding = 1) readonly buffer PointLights {
     PointLight point_lights[];
 };
@@ -47,7 +47,7 @@ layout(location = 1) in vec3 world_normal;
 
 layout(location = 0) out vec4 out_color;
 
-// N - нормаль, V - к камере, L - к источнику, все длины 1
+
 vec3 blinnPhong(vec3 N, vec3 V, vec3 L, vec3 light) {
     float diffuse = max(dot(N, L), 0.0);
 
@@ -63,7 +63,6 @@ void main() {
 
     vec3 color = scene.ambient.rgb * object.albedo.rgb;
 
-    // направленный: везде одно направление, без затухания
     color += blinnPhong(N, V, normalize(-scene.sun_direction.xyz), scene.sun_color.rgb);
 
     for (uint i = 0; i < scene.point_count; ++i) {
@@ -73,7 +72,6 @@ void main() {
         float distance2 = max(dot(to_light, to_light), 0.0001);
         vec3 L = to_light / sqrt(distance2);
 
-        // закон обратных квадратов
         vec3 radiance = light.color * light.intensity / distance2;
         color += blinnPhong(N, V, L, radiance);
     }
@@ -85,10 +83,8 @@ void main() {
         float distance2 = max(dot(to_light, to_light), 0.0001);
         vec3 L = to_light / sqrt(distance2);
 
-        // косинус угла между осью прожектора и лучом до точки
         float cos_angle = dot(-L, light.direction);
 
-        // внутри inner - 1, снаружи outer - 0, между ними плавно
         float cone;
         if (light.inner_cos > light.outer_cos) {
             cone = clamp((cos_angle - light.outer_cos) / (light.inner_cos - light.outer_cos), 0.0, 1.0);
