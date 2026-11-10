@@ -3,7 +3,7 @@ include(FetchContent)
 
 project(vulkan-starter-app LANGUAGES C CXX)
 
-add_executable(${PROJECT_NAME} source/main.cpp source/graphics_internal.cpp source/graphics.cpp source/application.cpp)
+add_executable(${PROJECT_NAME} source/main.cpp source/graphics_internal.cpp source/graphics.cpp source/application.cpp source/texture.cpp)
 
 if(LINUX)
 	target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
@@ -54,6 +54,8 @@ FetchContent_Declare(
 	GIT_TAG v1.92.9
 )
 
+
+
 find_package(Vulkan REQUIRED)
 
 set(GLFW_LIBRARY_TYPE STATIC)
@@ -77,10 +79,16 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	glm::glm
 )
 
-# в vulkan глубина от 0 до 1
+# Vulkan: глубина в clip space от 0 до 1 (в OpenGL от -1 до 1)
 target_compile_definitions(${PROJECT_NAME} PRIVATE GLM_FORCE_DEPTH_ZERO_TO_ONE)
 
-target_include_directories(${PROJECT_NAME} PRIVATE ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+# Ubuntu: sudo apt install libstb-dev
+find_path(STB_IMAGE_INCLUDE_DIR NAMES stb_image.h PATH_SUFFIXES stb)
+if(NOT STB_IMAGE_INCLUDE_DIR)
+    message(FATAL_ERROR "stb_image.h not found. Ubuntu: sudo apt install libstb-dev")
+endif()
+target_include_directories(${PROJECT_NAME} PRIVATE
+    ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends ${STB_IMAGE_INCLUDE_DIR})
 target_sources(${PROJECT_NAME} PRIVATE
 	${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
 	${imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp
@@ -117,8 +125,8 @@ if(GLSLC_FOUND)
 	# compile_shader(example.vert)
 	# compile_shader(example.frag)
 
-	compile_shader(lit.vert)
-	compile_shader(lit.frag)
+	compile_shader(sphere.vert)
+	compile_shader(sphere.frag)
 
 	add_custom_target(shaders DEPENDS ${_SHADER_BINARIES})
 	add_dependencies(${PROJECT_NAME} shaders)

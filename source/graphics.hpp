@@ -16,8 +16,13 @@ struct Buffer {
 bool createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer& out);
 void destroyBuffer(Buffer& buffer);
 
+bool uploadDeviceBuffer(const void* data, VkDeviceSize size, VkBufferUsageFlags usage, Buffer& out);
+
+bool immediateSubmit(void (*record)(VkCommandBuffer, void*), void* user);
+
+
 bool writeBuffer(const Buffer& buffer, const void* data, size_t size);
 
 VkShaderModule loadShaderModule(const char* path);
 
-} // namespace graphics
+}

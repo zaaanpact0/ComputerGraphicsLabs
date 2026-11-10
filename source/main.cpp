@@ -89,6 +89,7 @@ int main() {
 
 	application::shutdown();
 err_application_init:
+    if(status==EXIT_FAILURE) application::shutdown();
 	graphics::internal::shutdown();
 err_graphics_init:
 	ImGui_ImplGlfw_Shutdown();
@@ -99,5 +100,5 @@ err_imgui_init:
 err_null_window:
 	glfwTerminate();
 
-	return 0;
+	return status;
 }
