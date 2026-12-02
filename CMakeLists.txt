@@ -54,7 +54,10 @@ FetchContent_Declare(
 	GIT_TAG v1.92.9
 )
 
-
+find_path(STB_IMAGE_INCLUDE_DIR NAMES stb_image.h PATH_SUFFIXES stb)
+if(NOT STB_IMAGE_INCLUDE_DIR)
+ message(FATAL_ERROR "stb_image.h not found: install libstb-dev (Ubuntu)")
+endif()
 
 find_package(Vulkan REQUIRED)
 
@@ -82,13 +85,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 # Vulkan: глубина в clip space от 0 до 1 (в OpenGL от -1 до 1)
 target_compile_definitions(${PROJECT_NAME} PRIVATE GLM_FORCE_DEPTH_ZERO_TO_ONE)
 
-# Ubuntu: sudo apt install libstb-dev
-find_path(STB_IMAGE_INCLUDE_DIR NAMES stb_image.h PATH_SUFFIXES stb)
-if(NOT STB_IMAGE_INCLUDE_DIR)
-    message(FATAL_ERROR "stb_image.h not found. Ubuntu: sudo apt install libstb-dev")
-endif()
-target_include_directories(${PROJECT_NAME} PRIVATE
-    ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends ${STB_IMAGE_INCLUDE_DIR})
+target_include_directories(${PROJECT_NAME} PRIVATE ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends ${STB_IMAGE_INCLUDE_DIR})
 target_sources(${PROJECT_NAME} PRIVATE
 	${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
 	${imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp
@@ -127,6 +124,7 @@ if(GLSLC_FOUND)
 
 	compile_shader(sphere.vert)
 	compile_shader(sphere.frag)
+	compile_shader(shadow.vert)
 
 	add_custom_target(shaders DEPENDS ${_SHADER_BINARIES})
 	add_dependencies(${PROJECT_NAME} shaders)
